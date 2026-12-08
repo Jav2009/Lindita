@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Museo Virtual 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background: #090b10;
+      color: #f4f6fb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(15, 18, 28, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.hud-btn {
+      pointer-events: auto;
+      background: rgba(24, 29, 45, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+
+    button.hud-btn:active {
+      transform: scale(0.95);
+      background: rgba(45, 54, 84, 0.95);
+    }
+
+    #quick-open-bar {
+      position: fixed;
+      bottom: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: none;
+      pointer-events: auto;
+    }
+
+    #quick-open-bar.visible {
+      display: block;
+    }
+
+    #quick-open-btn {
+      background: linear-gradient(135deg, #ff4d79, #c83766);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(255, 77, 121, 0.42);
+      cursor: pointer;
+    }
+
+    #quick-open-btn:active {
+      transform: scale(0.96);
+    }
+
+    .mobile-controls {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      width: 62px;
+      height: 58px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(16, 20, 32, 0.84);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .ctrl-btn span {
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.82;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      transform: scale(0.94);
+      background: rgba(65, 78, 122, 0.95);
+    }
+
+    /* Modal para ver un cuadro */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 12, 0.82);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 40;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .artwork-card {
+      width: 100%;
+      max-width: 520px;
+      background: #141824;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      max-height: 90vh;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .artwork-img-box {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0b0e16;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 14px;
+    }
+
+    .artwork-img-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .artwork-meta {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #ff85a6;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .artwork-title {
+      font-size: 21px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .artwork-text {
+      font-size: 15px;
+      line-height: 1.55;
+      color: #d8deee;
+      white-space: pre-line;
+      margin-bottom: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: linear-gradient(135deg, #ff4d79, #d6336c);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.09);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Panel de personalización */
+    .editor-card {
+      width: 100%;
+      max-width: 640px;
+      background: #131722;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 22px;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
+
+    .editor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .editor-slots {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .slot-btn {
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .slot-btn.active {
+      background: #ff4d79;
+      border-color: #ff85a6;
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #b7c0d8;
+      margin-bottom: 5px;
+    }
+
+    .field-group input[type="text"],
+    .field-group textarea {
+      width: 100%;
+      background: #0b0e16;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 11px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .field-group textarea {
+      min-height: 92px;
+      resize: vertical;
+    }
+
+    .editor-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Secuencia final con nube rosa y mensaje rojo */
+    #finale-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(35, 10, 24, 0.55) 0%, rgba(7, 8, 14, 0.88) 100%);
+      overflow: hidden;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    #finale-overlay.active {
+      display: flex;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .smoke-cloud {
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 130, 185, 0.72) 0%, rgba(255, 75, 150, 0.34) 48%, rgba(255, 75, 150, 0) 75%);
+      filter: blur(26px);
+      transform: scale(0.2);
+      opacity: 0;
+      animation: smokeAppear 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .smoke-cloud:nth-child(1) {
+      width: 380px;
+      height: 380px;
+      animation-delay: 0.15s;
+    }
+
+    .smoke-cloud:nth-child(2) {
+      width: 300px;
+      height: 300px;
+      margin-left: -90px;
+      margin-top: -50px;
+      animation-delay: 0.35s;
+    }
+
+    .smoke-cloud:nth-child(3) {
+      width: 320px;
+      height: 320px;
+      margin-left: 95px;
+      margin-top: 45px;
+      animation-delay: 0.55s;
+    }
+
+    @keyframes smokeAppear {
+      0% {
+        transform: scale(0.2) translateY(20px);
+        opacity: 0;
+      }
+      50% {
+        opacity: 0.88;
+      }
+      100% {
+        transform: scale(1.35) translateY(-10px);
+        opacity: 0.75;
+      }
+    }
+
+    .finale-message-wrap {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 24px;
+      opacity: 0;
+      transform: scale(0.75) translateY(14px);
+      animation: loveReveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.95s forwards;
+    }
+
+    .finale-love-text {
+      font-size: clamp(42px, 11vw, 78px);
+      font-weight: 900;
+      color: #ff1e42;
+      text-shadow:
+        0 0 18px rgba(255, 30, 66, 0.75),
+        0 0 42px rgba(255, 95, 155, 0.7),
+        0 6px 20px rgba(0, 0, 0, 0.65);
+      letter-spacing: 1px;
+    }
+
+    .finale-close-btn {
+      margin-top: 24px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @keyframes loveReveal {
+      0% {
+        opacity: 0;
+        transform: scale(0.75) translateY(14px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top">
+    <div class="hud-pill" id="viewed-counter">Vistos: 0 / 10</div>
+    <button class="hud-btn" id="open-editor-btn">✎ Personalizar</button>
+  </div>
+
+  <div id="quick-open-bar">
+    <button id="quick-open-btn">Abrir cuadro</button>
+  </div>
+
+  <div class="mobile-controls">
+    <button class="ctrl-btn" id="btn-turn-left" aria-label="Girar izquierda">↺<span>Girar I</span></button>
+    <button class="ctrl-btn" id="btn-back" aria-label="Retroceder">↓<span>Atrás</span></button>
+    <button class="ctrl-btn" id="btn-forward" aria-label="Avanzar">↑<span>Avanzar</span></button>
+    <button class="ctrl-btn" id="btn-turn-right" aria-label="Girar derecha">↻<span>Girar D</span></button>
+  </div>
+
+  <!-- Modal lectura de cuadro -->
+  <div class="modal-backdrop" id="artwork-modal">
+    <div class="artwork-card">
+      <div class="artwork-img-box">
+        <img id="modal-img" src="" alt="Obra del museo" />
+      </div>
+      <div class="artwork-meta" id="modal-meta">Obra 1 de 10</div>
+      <div class="artwork-title" id="modal-title">Título</div>
+      <div class="artwork-text" id="modal-text">Texto</div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="close-artwork-btn">Cerrar cuadro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal editor de los 10 cuadros -->
+  <div class="modal-backdrop" id="editor-modal">
+    <div class="editor-card">
+      <div class="editor-header">
+        <h3>Personalizar 10 cuadros</h3>
+        <button class="btn-secondary" id="close-editor-btn">✕</button>
+      </div>
+
+      <div class="editor-slots" id="editor-slots"></div>
+
+      <div class="field-group">
+        <label for="edit-title">Título del cuadro</label>
+        <input type="text" id="edit-title" placeholder="Escribe un título..." />
+      </div>
+
+      <div class="field-group">
+        <label for="edit-text">Mensaje o historia</label>
+        <textarea id="edit-text" placeholder="Escribe aquí lo que quieres que diga este cuadro..."></textarea>
+      </div>
+
+      <div class="field-group">
+        <label for="edit-image-file">Subir imagen desde tu dispositivo</label>
+        <input type="file" id="edit-image-file" accept="image/*" />
+      </div>
+
+      <div class="editor-footer">
+        <button class="btn-primary" id="save-slot-btn">Guardar cuadro</button>
+        <button class="btn-secondary" id="download-html-btn">⬇ Descargar HTML listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secuencia final -->
+  <div id="finale-overlay">
+    <div class="smoke-cloud"></div>
+    <div class="smoke-cloud"></div>
+    <div class="smoke-cloud"></div>
+    <div class="finale-message-wrap">
+      <div class="finale-love-text">Te amo ♥️</div>
+      <button class="finale-close-btn" id="close-finale-btn">Seguir en el museo</button>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_ARTWORKS = Array.from({ length: 10 }, (_, i) => ({
+      id: i + 1,
+      title: i < 8 ? `Recuerdo #${i + 1}` : `Obra Principal #${i - 7}`,
+      text: i < 8
+        ? `Toca este cuadro para escribir tu propia historia, fecha o dedicatoria especial en el espacio #${i + 1}.`
+        : `Este es uno de los cuadros grandes del fondo de la sala. Personalízalo desde el botón "Personalizar".`,
+      image: createPlaceholderDataUrl(i + 1)
+    }));
+
+    function createPlaceholderDataUrl(num) {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 480;
+      const ctx = c.getContext("2d");
+      const hues = [340, 210, 275, 160, 25, 310, 190, 45, 350, 260];
+      const h = hues[(num - 1) % hues.length];
+      const grad = ctx.createLinearGradient(0, 0, 640, 480);
+      grad.addColorStop(0, `hsl(${h}, 55%, 18%)`);
+      grad.addColorStop(1, `hsl(${(h + 45) % 360}, 65%, 10%)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 640, 480);
+
+      ctx.strokeStyle = `hsla(${h}, 90%, 72%, 0.45)`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(24, 24, 592, 432);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 46px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`CUADRO ${num}`, 320, 225);
+
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.font = "22px sans-serif";
+      ctx.fillText("Toca 'Personalizar' para poner tu foto", 320, 272);
+      return c.toDataURL("image/png");
+    }
+
+    let artworks = JSON.parse(JSON.stringify(DEFAULT_ARTWORKS));
+    let viewedIds = new Set();
+    let finaleTriggered = false;
+    let currentEditingIndex = 0;
+
+    // Escena Three.js en primera persona
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0f18);
+    scene.fog = new THREE.Fog(0x0c0f18, 12, 34);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 80);
+    const roomHalfWidth = 3.6;
+    const roomFrontZ = 8.5;
+    const roomBackZ = -21.5;
+
+    let camX = 0;
+    let camY = 1.65;
+    let camZ = 6.2;
+    let yaw = 0;
+    let pitch = 0;
+    let targetYaw = 0;
+    let targetPitch = 0;
+    let autoFacingFront = false;
+
+    camera.position.set(camX, camY, camZ);
+    camera.rotation.order = "YXZ";
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.appendChild(renderer.domElement);
+
+    // Luces
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff1f6, 0.7);
+    dirLight.position.set(2, 6, 4);
+    scene.add(dirLight);
+
+    // Construcción de la sala larga
+    const floorGeo = new THREE.PlaneGeometry(roomHalfWidth * 2, roomFrontZ - roomBackZ);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x191d2b, roughness: 0.75, metalness: 0.1 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, (roomFrontZ + roomBackZ) / 2);
+    scene.add(floor);
+
+    const ceiling = new THREE.Mesh(
+      floorGeo,
+      new THREE.MeshStandardMaterial({ color: 0x111521, roughness: 0.9 })
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, 3.8, (roomFrontZ + roomBackZ) / 2);
+    scene.add(ceiling);
+
+
+    
