@@ -623,5 +623,89 @@
     ceiling.position.set(0, 3.8, (roomFrontZ + roomBackZ) / 2);
     scene.add(ceiling);
 
+    const sideWallGeo = new THREE.PlaneGeometry(roomFrontZ - roomBackZ, 3.8);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x22283a, roughness: 0.85 });
 
-    
+    const leftWall = new THREE.Mesh(sideWallGeo, wallMat);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.position.set(-roomHalfWidth, 1.9, (roomFrontZ + roomBackZ) / 2);
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(sideWallGeo, wallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(roomHalfWidth, 1.9, (roomFrontZ + roomBackZ) / 2);
+    scene.add(rightWall);
+
+    const backWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(roomHalfWidth * 2, 3.8),
+      new THREE.MeshStandardMaterial({ color: 0x1d2233, roughness: 0.85 })
+    );
+    backWall.position.set(0, 1.9, roomBackZ);
+    scene.add(backWall);
+
+    const frontWall = new THREE.Mesh(
+      new THREE.PlaneGeometry(roomHalfWidth * 2, 3.8),
+      wallMat
+    );
+    frontWall.rotation.y = Math.PI;
+    frontWall.position.set(0, 1.9, roomFrontZ);
+    scene.add(frontWall);
+
+    // 10 cuadros: 4 izquierda, 4 derecha, 2 grandes al fondo
+    const slotConfigs = [
+      { x: -roomHalfWidth + 0.04, y: 1.75, z: 3.0, rotY: Math.PI / 2, w: 1.95, h: 1.45 },
+      { x: -roomHalfWidth + 0.04, y: 1.75, z: -2.5, rotY: Math.PI / 2, w: 1.95, h: 1.45 },
+      { x: -roomHalfWidth + 0.04, y: 1.75, z: -8.0, rotY: Math.PI / 2, w: 1.95, h: 1.45 },
+      { x: -roomHalfWidth + 0.04, y: 1.75, z: -13.5, rotY: Math.PI / 2, w: 1.95, h: 1.45 },
+
+      { x: roomHalfWidth - 0.04, y: 1.75, z: 3.0, rotY: -Math.PI / 2, w: 1.95, h: 1.45 },
+      { x: roomHalfWidth - 0.04, y: 1.75, z: -2.5, rotY: -Math.PI / 2, w: 1.95, h: 1.45 },
+      { x: roomHalfWidth - 0.04, y: 1.75, z: -8.0, rotY: -Math.PI / 2, w: 1.95, h: 1.45 },
+      { x: roomHalfWidth - 0.04, y: 1.75, z: -13.5, rotY: -Math.PI / 2, w: 1.95, h: 1.45 },
+
+      { x: -1.65, y: 1.82, z: roomBackZ + 0.05, rotY: 0, w: 2.55, h: 1.9 },
+      { x: 1.65, y: 1.82, z: roomBackZ + 0.05, rotY: 0, w: 2.55, h: 1.9 }
+    ];
+
+    const paintingMeshes = [];
+    const hitMeshes = [];
+    const textureLoader = new THREE.TextureLoader();
+
+    slotConfigs.forEach((cfg, idx) => {
+      const group = new THREE.Group();
+      group.position.set(cfg.x, cfg.y, cfg.z);
+      group.rotation.y = cfg.rotY;
+
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.w + 0.18, cfg.h + 0.18, 0.09),
+        new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.5, metalness: 0.25 })
+      );
+      group.add(frame);
+
+      const canvasPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(cfg.w, cfg.h),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      canvasPlane.position.z = 0.055;
+      canvasPlane.userData.artworkIndex = idx;
+      group.add(canvasPlane);
+
+      const hitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.w + 0.45, cfg.h + 0.45, 0.24),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitBox.position.z = 0.08;
+      hitBox.userData.artworkIndex = idx;
+      group.add(hitBox);
+
+      paintingMeshes.push(canvasPlane);
+      hitMeshes.push(hitBox, canvasPlane);
+      scene.add(group);
+    });
+
+    function applyArtworkTexture(index) {
+      const art = artworks[index];
+      const mesh = paintingMeshes[index];
+      if (!art || !mesh) return;
+      textureLoader.load(art.image, (tex) => {
+        tex.encoding = THREE.sRGBEnc
