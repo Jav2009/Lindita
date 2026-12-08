@@ -708,4 +708,331 @@
       const mesh = paintingMeshes[index];
       if (!art || !mesh) return;
       textureLoader.load(art.image, (tex) => {
-        tex.encoding = THREE.sRGBEnc
+        tex.encoding = THREE.sRGBEncoding = THREE.sRGBEncoding;
+        if (mesh.material.map) mesh.material.map.dispose();
+        mesh.material.map = tex;
+        mesh.material.needsUpdate = true;
+      });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      applyArtworkTexture(i);
+    }
+
+    function updateCounter() {
+      document.getElementById("viewed-counter").textContent = `Vistos: ${viewedIds.size} / 10`;
+    }
+
+    function checkFinale() {
+      if (viewedIds.size >= 10 && !finaleTriggered) {
+        finaleTriggered = true;
+        autoFacingFront = true;
+        targetYaw = 0;
+        targetPitch = 0;
+        setTimeout(() => {
+          const overlay = document.getElementById("finale-overlay");
+          overlay.classList.add("active");
+        }, 750);
+      }
+    }
+
+    function openArtworkModal(index) {
+      const art = artworks[index];
+      if (!art) return;
+      viewedIds.add(art.id);
+      updateCounter();
+
+      document.getElementById("modal-img").src = art.image;
+      document.getElementById("modal-meta").textContent = `Obra ${art.id} de 10`;
+      document.getElementById("modal-title").textContent = art.title;
+      document.getElementById("modal-text").textContent = art.text;
+      document.getElementById("artwork-modal").classList.add("open");
+    }
+
+    document.getElementById("close-artwork-btn").addEventListener("click", () => {
+      document.getElementById("artwork-modal").classList.remove("open");
+      checkFinale();
+    });
+
+    document.getElementById("close-finale-btn").addEventListener("click", () => {
+      document.getElementById("finale-overlay").classList.remove("active");
+    });
+
+    // Raycaster para tocar o hacer clic en cuadros + giro suave relativo
+    const raycaster = new THREE.Raycaster();
+    let pointerDownPos = { x: 0, y: 0 };
+    let lastPointerPos = { x: 0, y: 0 };
+    let isDragging = false;
+    let nearestArtworkIndex = null;
+
+    function getArtworkAtScreenPoint(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const pointer = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+      if (hits.length > 0 && typeof hits[0].object.userData.artworkIndex === "number") {
+        return hits[0].object.userData.artworkIndex;
+      }
+      return null;
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      autoFacingFront = false;
+      isDragging = true;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      lastPointerPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const deltaX = e.clientX - lastPointerPos.x;
+      const deltaY = e.clientY - lastPointerPos.y;
+      lastPointerPos = { x: e.clientX, y: e.clientY };
+
+      targetYaw -= deltaX * 0.0055;
+      targetPitch -= deltaY * 0.0045;
+      targetPitch = Math.max(-0.65, Math.min(0.65, targetPitch));
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      const movedDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      isDragging = false;
+      if (movedDist < 14) {
+        const hitIdx = getArtworkAtScreenPoint(e.clientX, e.clientY);
+        if (hitIdx !== null) {
+          openArtworkModal(hitIdx);
+        }
+      }
+    });
+
+    const quickOpenBar = document.getElementById("quick-open-bar");
+    const quickOpenBtn = document.getElementById("quick-open-btn");
+
+    quickOpenBtn.addEventListener("click", () => {
+      if (nearestArtworkIndex !== null) {
+        openArtworkModal(nearestArtworkIndex);
+      }
+    });
+
+    // Controles móviles y teclado
+    const held = { forward: false, back: false, turnLeft: false, turnRight: false };
+
+    function bindHoldButton(id, keyName) {
+      const el = document.getElementById(id);
+      const start = (e) => {
+        e.preventDefault();
+        autoFacingFront = false;
+        held[keyName] = true;
+        el.classList.add("pressed");
+      };
+      const end = (e) => {
+        e.preventDefault();
+        held[keyName] = false;
+        el.classList.remove("pressed");
+      };
+      el.addEventListener("pointerdown", start);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointerleave", end);
+      el.addEventListener("pointercancel", end);
+    }
+
+    bindHoldButton("btn-forward", "forward");
+    bindHoldButton("btn-back", "back");
+    bindHoldButton("btn-turn-left", "turnLeft");
+    bindHoldButton("btn-turn-right", "turnRight");
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") held.forward = true;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") held.back = true;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") held.turnLeft = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") held.turnRight = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") held.forward = false;
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") held.back = false;
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") held.turnLeft = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") held.turnRight = false;
+    });
+
+    function clampPosition() {
+      const margin = 0.75;
+      camX = Math.max(-roomHalfWidth + margin, Math.min(roomHalfWidth - margin, camX));
+      camZ = Math.max(roomBackZ + margin, Math.min(roomFrontZ - margin, camZ));
+    }
+
+    function compressImageFile(file, maxWidth = 800, quality = 0.75) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Editor de los 10 cuadros
+    const editorModal = document.getElementById("editor-modal");
+    const editorSlotsEl = document.getElementById("editor-slots");
+    const editTitleEl = document.getElementById("edit-title");
+    const editTextEl = document.getElementById("edit-text");
+    const editFileEl = document.getElementById("edit-image-file");
+
+    function renderEditorSlots() {
+      editorSlotsEl.innerHTML = "";
+      artworks.forEach((_, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "slot-btn" + (idx === currentEditingIndex ? " active" : "");
+        b.textContent = `#${idx + 1}`;
+        b.addEventListener("click", () => {
+          currentEditingIndex = idx;
+          loadEditorForm();
+          renderEditorSlots();
+        });
+        editorSlotsEl.appendChild(b);
+      });
+    }
+
+    function loadEditorForm() {
+      const art = artworks[currentEditingIndex];
+      editTitleEl.value = art.title;
+      editTextEl.value = art.text;
+      editFileEl.value = "";
+    }
+
+    document.getElementById("open-editor-btn").addEventListener("click", () => {
+      renderEditorSlots();
+      loadEditorForm();
+      editorModal.classList.add("open");
+    });
+
+    document.getElementById("close-editor-btn").addEventListener("click", () => {
+      editorModal.classList.remove("open");
+    });
+
+    editFileEl.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const compressedDataUrl = await compressImageFile(file);
+      artworks[currentEditingIndex].image = compressedDataUrl;
+      applyArtworkTexture(currentEditingIndex);
+    });
+
+    document.getElementById("save-slot-btn").addEventListener("click", () => {
+      artworks[currentEditingIndex].title = editTitleEl.value.trim() || `Cuadro #${currentEditingIndex + 1}`;
+      artworks[currentEditingIndex].text = editTextEl.value;
+      applyArtworkTexture(currentEditingIndex);
+      editorModal.classList.remove("open");
+    });
+
+    document.getElementById("download-html-btn").addEventListener("click", () => {
+      artworks[currentEditingIndex].title = editTitleEl.value.trim() || `Cuadro #${currentEditingIndex + 1}`;
+      artworks[currentEditingIndex].text = editTextEl.value;
+
+      const serializedData = JSON.stringify(artworks).replace(/<\/script>/gi, "<\\/script>");
+      let htmlSource = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      htmlSource = htmlSource.replace(
+        /let artworks = JSON\.parse\(JSON\.stringify\(DEFAULT_ARTWORKS\)\);/,
+        `let artworks = ${serializedData};`
+      );
+
+      const blob = new Blob([htmlSource], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const turnSpeed = 1.85;
+      const moveSpeed = 4.6;
+
+      if (autoFacingFront) {
+        targetYaw += (0 - targetYaw) * Math.min(1, dt * 5);
+        targetPitch += (0 - targetPitch) * Math.min(1, dt * 5);
+        if (Math.abs(targetYaw) < 0.01 && Math.abs(targetPitch) < 0.01) {
+          targetYaw = 0;
+          targetPitch = 0;
+          autoFacingFront = false;
+        }
+      }
+
+      if (held.turnLeft) targetYaw += turnSpeed * dt;
+      if (held.turnRight) targetYaw -= turnSpeed * dt;
+
+      yaw += (targetYaw - yaw) * Math.min(1, dt * 14);
+      pitch += (targetPitch - pitch) * Math.min(1, dt * 14);
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+
+      if (held.forward || held.back) {
+        const dir = held.forward ? 1 : -1;
+        const forwardX = -Math.sin(yaw);
+        const forwardZ = -Math.cos(yaw);
+        camX += forwardX * moveSpeed * dir * dt;
+        camZ += forwardZ * moveSpeed * dir * dt;
+        clampPosition();
+      }
+
+      camera.position.set(camX, camY, camZ);
+
+      let bestIdx = null;
+      let bestDist = 4.2;
+      slotConfigs.forEach((cfg, idx) => {
+        const d = Math.hypot(cfg.x - camX, cfg.z - camZ);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = idx;
+        }
+      });
+
+      nearestArtworkIndex = bestIdx;
+      if (bestIdx !== null) {
+        quickOpenBtn.textContent = `Abrir "${artworks[bestIdx].title}"`;
+        quickOpenBar.classList.add("visible");
+      } else {
+        quickOpenBar.classList.remove("visible");
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    updateCounter();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
+
