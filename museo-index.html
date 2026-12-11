@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nuestro Museo ❤️</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #140d21;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #f8f4ff;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(20, 15, 29, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 192, 224, 0.25);
+      border-radius: 999px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-btn {
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .progress-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ff6fa9;
+      box-shadow: 0 0 10px #ff6fa9;
+    }
+
+    .quick-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(20, 15, 29, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 192, 224, 0.2);
+      max-width: 94vw;
+      overflow-x: auto;
+    }
+
+    .quick-bar.hidden {
+      display: none;
+    }
+
+    .quick-chip {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f3e8ff;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 5px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .quick-chip.visited {
+      border-color: rgba(255, 120, 180, 0.7);
+      background: rgba(255, 105, 175, 0.24);
+      color: #ffd9ea;
+    }
+
+    .joystick-zone {
+      position: fixed;
+      left: 22px;
+      bottom: 72px;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 192, 224, 0.28);
+      z-index: 18;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .joystick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 190, 220, 0.9), rgba(255, 105, 175, 0.5));
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    .look-hint {
+      position: fixed;
+      right: 18px;
+      bottom: 84px;
+      z-index: 15;
+      font-size: 11px;
+      color: rgba(255, 235, 245, 0.72);
+      background: rgba(20, 15, 29, 0.65);
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      pointer-events: none;
+    }
+
+    .reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 225, 240, 0.75);
+      background: rgba(255, 111, 169, 0.35);
+      z-index: 14;
+      pointer-events: none;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(8, 5, 14, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .artwork-card, .editor-card {
+      width: 100%;
+      max-width: 470px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, #1b1328 0%, #120c1c 100%);
+      border: 1px solid rgba(255, 180, 218, 0.32);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .artwork-img-box {
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0b0812;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .artwork-img-box img {
+      width: 100%;
+      max-height: 46vh;
+      object-fit: contain;
+      display: block;
+    }
+
+    .artwork-meta {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ff8ec0;
+      margin-bottom: 4px;
+    }
+
+    .artwork-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 10px;
+      line-height: 1.25;
+    }
+
+    .artwork-text {
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: #eadff7;
+      white-space: pre-line;
+      user-select: text;
+      margin-bottom: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-primary, .btn-secondary {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: linear-gradient(135deg, #ff5e9e 0%, #d946ef 100%);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.09);
+      color: #f3e8ff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .editor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .editor-header h3 {
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .editor-slots {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .slot-btn {
+      padding: 8px 0;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e9d5ff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .slot-btn.active {
+      background: linear-gradient(135deg, #ff5e9e, #c026d3);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #f5d0fe;
+      margin-bottom: 5px;
+    }
+
+    .field-group input[type="text"],
+    .field-group textarea {
+      width: 100%;
+      background: rgba(10, 7, 16, 0.85);
+      border: 1px solid rgba(255, 192, 224, 0.25);
+      border-radius: 11px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+      user-select: text;
+    }
+
+    .field-group input[type="file"] {
+      width: 100%;
+      font-size: 13px;
+      color: #e9d5ff;
+    }
+
+    .editor-footer {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    #finale-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 1.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: radial-gradient(circle at center, rgba(255, 120, 185, 0.35) 0%, rgba(20, 8, 28, 0.92) 75%);
+    }
+
+    #finale-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .smoke-cloud {
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 150, 205, 0.55) 0%, rgba(255, 90, 165, 0) 70%);
+      filter: blur(28px);
+    }
+
+    .smoke-cloud:nth-child(1) { top: 15%; left: 10%; }
+    .smoke-cloud:nth-child(2) { bottom: 12%; right: 12%; }
+    .smoke-cloud:nth-child(3) { top: 38%; right: 25%; }
+
+    .finale-message-wrap {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .finale-love-text {
+      font-size: clamp(42px, 10vw, 76px);
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 28px rgba(255, 95, 168, 0.95), 0 0 60px rgba(255, 150, 210, 0.7);
+      margin-bottom: 22px;
+    }
+
+    .finale-close-btn {
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      padding: 11px 22px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="reticle"></div>
+
+  <div class="top-hud">
+    <div class="hud-pill">
+      <span class="progress-dot"></span>
+      <span id="visited-counter">0 / 10</span>
+    </div>
+
+    <div style="display:flex; gap:8px; pointer-events:auto;">
+      <button type="button" class="hud-pill hud-btn" id="toggle-bar-btn">Cuadros</button>
+      <button type="button" class="hud-pill hud-btn" id="open-editor-btn">Personalizar</button>
+    </div>
+  </div>
+
+  <div class="quick-bar hidden" id="quick-bar"></div>
+
+  <div class="joystick-zone" id="joystick-zone">
+    <div class="joystick-knob" id="joystick-knob"></div>
+  </div>
+  <div class="look-hint">Desliza para mirar • Toca un cuadro</div>
+
+  <div class="modal-backdrop" id="artwork-modal">
+    <div class="artwork-card">
+      <div class="artwork-img-box">
+        <img id="modal-img" src="" alt="Cuadro del recuerdo" />
+      </div>
+      <div class="artwork-meta" id="modal-meta">Obra 1 de 10</div>
+      <div class="artwork-title" id="modal-title"></div>
+      <div class="artwork-text" id="modal-text"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="prev-artwork-btn">← Anterior</button>
+        <button type="button" class="btn-primary" id="close-artwork-btn">Cerrar cuadro</button>
+        <button type="button" class="btn-secondary" id="next-artwork-btn">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="editor-modal">
+    <div class="editor-card">
+      <div class="editor-header">
+        <h3>Personalizar 10 cuadros</h3>
+        <button type="button" class="btn-secondary" id="close-editor-btn">✕</button>
+      </div>
+
+      <div class="editor-slots" id="editor-slots"></div>
+
+      <div class="field-group">
+        <label for="edit-title">Título del cuadro</label>
+        <input type="text" id="edit-title" placeholder="Escribe un título..." />
+      </div>
+
+      <div class="field-group">
+        <label for="edit-text">Mensaje o historia</label>
+        <textarea id="edit-text" rows="4" placeholder="Escribe aquí lo que quieres que diga este cuadro..."></textarea>
+      </div>
+
+      <div class="field-group">
+        <label for="edit-image-file">Subir imagen desde tu dispositivo</label>
+        <input type="file" id="edit-image-file" accept="image/*" />
+      </div>
+
+      <div class="editor-footer">
+        <button type="button" class="btn-primary" id="save-slot-btn">Guardar cuadro</button>
+        <button type="button" class="btn-secondary" id="download-html-btn">⬇ Descargar HTML listo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="finale-overlay">
+    <div class="smoke-cloud"></div>
+    <div class="smoke-cloud"></div>
+    <div class="smoke-cloud"></div>
+    <div class="finale-message-wrap">
+      <div class="finale-love-text">Te amo ♥️</div>
+      <button type="button" class="finale-close-btn" id="close-finale-btn">Seguir en el museo</button>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_ARTWORKS = [
+      {
+        id: 1,
+        title: "El chorizaso",
+        text: "En este cuadro se puede recordar un gran momento.\nEn la noche del 31 de octubre sucedió, me habías mandado a cenar y como yo siempre te hago caso, lo hice. Y empezamos a discutir sobre cuál era la diferencia entre chorizo y longaniza. Al final resultó que tú tenías razón y fue la primera de muchas discusiones que me has ganado.",
+        image: "1000049124.jpg"
+      },
+      {
+        id: 2,
+        title: "El arte del amor",
+        text: "En este cuadro se muestra el dibujo que llegue a hacerte cuando me lo pediste. En ese momento yo ya tenía un poco de sospecha que te gustaba, pero no quería decir nada por si me equivocaba. Pero al igual tu ya me gustabas y dudaba en poner \"te quiero mucho\" o \"te amo mucho\"",
+        image: "1000053056.jpg"
+      },
+      {
+        id: 3,
+        title: "La felicidad que creas",
+        text: "Este cuadro muestra cuánto me gusta ver películas, series o cualquier cosa, solo con estar contigo todo es muy interesante. Normalmente me aburren las películas si las veo solo pero junto contigo todo me parece increíble. Tu eres la luz que necesito en mi vida para siempre.",
+        image: "1000053050.jpg"
+      },
+      {
+        id: 4,
+        title: "Primeras vistas",
+        text: "En este cuadro se muestra cuando aún te daba pena mostrarme tu cara, pero con el pasar del tiempo se te quitó la mayoría. No sé cómo te daría pena mostrar tal belleza. Aún que me costó un poco de tiempo logré que se te quitará la pena mi vida. Con mucho amor te ayudaré a superar cualquier inseguridad que tengas, al igual que siempre te apoyaré en todo.",
+        image: "1000046078.png"
+      },
+      {
+        id: 5,
+        title: "El engaño",
+        text: "En este cuadro se puede observar como me engañas dejándote curar por otro. Yo había muerto al sacrificarme para descolgarte y cuando morí fuiste a con ese bueno para nada. Pero aún así siempre te seguiré amando sin importar que, siempre serás mi niña hermosa.",
+        image: "1000053053.jpg"
+      },
+      {
+        id: 6,
+        title: "Al que le tronaba la reversa",
+        text: "En este recuerdo podemos ver cuando a un gayle había gustado, no me quieres dejar en paz. Y tú solo te reías, mientras te pedía ayuda y tú solo te reías y me llamaste gay.",
+        image: "1000053054.jpg"
+      },
+      {
+        id: 7,
+        title: "Los mejores 99 dias",
+        text: "En este cuadro se puede ver cuando por primera vez nos pasamos 99 noches después de tantos intentos.\nRecuerdo que ese día Yareli se había enojado por qué no le habías dado una arma y luego se salió enojada y después se molestó más por qué nos lo pasamos sin ella aksjksjsks.",
+        image: "1000045198.png"
+      },
+      {
+        id: 8,
+        title: "El 3er inicio",
+        text: "En este cuadro se muestra este texto que hizo que seamos novios, fue el día más feliz de mi vida. Aún que al inicio de leer el texto tenía miedo y felicidad, tenía muchas dudas sobre si si duraría, por qué la verdad yo quería algo muy bonito y largo. Pero al tu decirme que también querías lo mismo me sentí más tranquilo y más decidido para poder responder como en verdad quería. Desde ese día has llenado mi vida de colores.",
+        image: "1000045271.png"
+      },
+      {
+        id: 9,
+        title: "Nuestro corazón",
+        text: "En este cuadro se muestra cuando me llevaste a un juego de una casa kawai y había muchos secretos ahí, como el de un corazón. En ese momento ya tenía al igual un poco de sospechas de que te llegaba a gustar, pero eran más grandes, pero creo que por que ya me gustabas mucho ajkajakaja. Yo llegue a pensar que era algo como una metáfora y me emocioné un poco por qué recordé que también iba a parecer loco buscando indirectas donde no había.",
+        image: "1000043529.jpg"
+      },
+      {
+        id: 10,
+        title: "Nuestra primera vez",
+        text: "En este cuadro se puede ver la primera foto que nos tomamos. Nos habíamos metido a jugar \"Shawarma scary\" y cuando entramos en lugar de jugar nos quedamos en el lobby hablando de jujutsu kaisen. Hasta sin hacer nada es increíble pasar tiempo contigo, de todas maneras me la paso genial y algo así me encantaría para toda la vida y quisiera que fuese junto contigo.",
+        image: "1000029157.png"
+      }
+    ];
+
+    let artworks = INITIAL_ARTWORKS.map(item => ({ ...item }));
+    const visitedIds = new Set();
+    let currentModalIndex = 0;
+    let activeEditorSlot = 0;
+    let finaleShown = false;
+
+    const visitedCounterEl = document.getElementById("visited-counter");
+    const quickBarEl = document.getElementById("quick-bar");
+    const artworkModal = document.getElementById("artwork-modal");
+    const modalImg = document.getElementById("modal-img");
+    const modalMeta = document.getElementById("modal-meta");
+    const modalTitle = document.getElementById("modal-title");
+    const modalText = document.getElementById("modal-text");
+
+    function updateProgressUI() {
+      visitedCounterEl.textContent = `${visitedIds.size} / 10`;
+      quickBarEl.innerHTML = "";
+      artworks.forEach((art, i) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "quick-chip" + (visitedIds.has(art.id) ? " visited" : "");
+        chip.textContent = `#${art.id} ${art.title}`;
+        chip.addEventListener("click", () => openArtworkModal(i));
+        quickBarEl.appendChild(chip);
+      });
+    }
+
+    function openArtworkModal(index) {
+      currentModalIndex = (index + artworks.length) % artworks.length;
+      const art = artworks[currentModalIndex];
+      modalImg.src = art.image;
+      modalMeta.textContent = `Obra ${art.id} de 10`;
+      modalTitle.textContent = art.title;
+      modalText.textContent = art.text;
+      artworkModal.classList.add("open");
+
+      visitedIds.add(art.id);
+      updateProgressUI();
+
+      if (visitedIds.size === 10 && !finaleShown) {
+        finaleShown = true;
+        setTimeout(() => {
+          artworkModal.classList.remove("open");
+          document.getElementById("finale-overlay").classList.add("active");
+        }, 650);
+      }
+    }
+
+    document.getElementById("close-artwork-btn").addEventListener("click", () => {
+      artworkModal.classList.remove("open");
+    });
+
+    document.getElementById("prev-artwork-btn").addEventListener("click", () => {
+      openArtworkModal(currentModalIndex - 1);
+    });
+
+    document.getElementById("next-artwork-btn").addEventListener("click", () => {
+      openArtworkModal(currentModalIndex + 1);
+    });
+
+    document.getElementById("close-finale-btn").addEventListener("click", () => {
+      document.getElementById("finale-overlay").classList.remove("active");
+    });
+
+    document.getElementById("toggle-bar-btn").addEventListener("click", () => {
+      quickBarEl.classList.toggle("hidden");
+    });
+
+    updateProgressUI();
+
+    const container = document.getElementById("canvas-container");
+    const canvas2d = document.createElement("canvas");
+    canvas2d.style.width = "100%";
+    canvas2d.style.height = "100%";
+    canvas2d.style.display = "block";
+    container.innerHTML = "";
+    container.appendChild(canvas2d);
+    const ctx2d = canvas2d.getContext("2d");
+
+    const loadedImages = new Array(10).fill(null);
+    const fallbackCanvases = artworks.map((art, i) => {
+      const c = document.createElement("canvas");
+      c.width = 480;
+      c.height = 360;
+      const g = c.getContext("2d");
+      const hues = [340, 210, 275, 160, 25, 310, 190, 45, 350, 260];
+      const h = hues[i % hues.length];
+      const grad = g.createLinearGradient(0, 0, 480, 360);
+      grad.addColorStop(0, `hsl(${h}, 55%, 26%)`);
+      grad.addColorStop(1, `hsl(${(h + 45) % 360}, 65%, 16%)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 480, 360);
+      g.strokeStyle = `hsla(${h}, 90%, 72%, 0.85)`;
+      g.lineWidth = 5;
+      g.strokeRect(16, 16, 448, 328);
+      g.fillStyle = "#ffffff";
+      g.font = "bold 32px sans-serif";
+      g.textAlign = "center";
+      g.fillText(`CUADRO #${i + 1}`, 240, 160);
+      g.fillStyle = "rgba(255,225,245,0.92)";
+      g.font = "20px sans-serif";
+      g.fillText(art.title.slice(0, 26), 240, 202);
+      return c;
+    });
+
+    function loadArtworkImage(index, src) {
+      if (!src) {
+        loadedImages[index] = null;
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        loadedImages[index] = img;
+      };
+      img.onerror = () => {
+        loadedImages[index] = null;
+      };
+      img.src = src;
+    }
+
+    artworks.forEach((art, i) => loadArtworkImage(i, art.image));
+
+    const roomWidth = 11;
+    const roomHeight = 6.2;
+    const roomDepth = 28;
+    const cam = { x: 0, y: 1.65, z: 11.5 };
+    let yaw = 0;
+    let pitch = 0;
+    let moveForward = 0;
+    let moveRight = 0;
+
+    const frameCoords = [
+      { x: -5.42, y: 2.05, z: 8.5, w: 2.5, h: 1.85 },
+      { x: -5.42, y: 2.05, z: 3.0, w: 2.5, h: 1.85 },
+      { x: -5.42, y: 2.05, z: -2.5, w: 2.5, h: 1.85 },
+      { x: -5.42, y: 2.05, z: -8.0, w: 2.5, h: 1.85 },
+      { x: 5.42, y: 2.05, z: 8.5, w: 2.5, h: 1.85 },
+      { x: 5.42, y: 2.05, z: 3.0, w: 2.5, h: 1.85 },
+      { x: 5.42, y: 2.05, z: -2.5, w: 2.5, h: 1.85 },
+      { x: 5.42, y: 2.05, z: -8.0, w: 2.5, h: 1.85 },
+      { x: -2.35, y: 2.2, z: -13.9, w: 3.1, h: 2.3 },
+      { x: 2.35, y: 2.2, z: -13.9, w: 3.1, h: 2.3 }
+    ];
+
+    let projectedFrames = [];
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas2d.width = Math.floor(window.innerWidth * dpr);
+      canvas2d.height = Math.floor(window.innerHeight * dpr);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    function projectPoint(wx, wy, wz) {
+      const dx = wx - cam.x;
+      const dy = wy - cam.y;
+      const dz = wz - cam.z;
+
+      const cosY = Math.cos(-yaw);
+      const sinY = Math.sin(-yaw);
+      const rx = dx * cosY - dz * sinY;
+      const rz1 = dx * sinY + dz * cosY;
+
+      const cosP = Math.cos(-pitch);
+      const sinP = Math.sin(-pitch);
+      const ry = dy * cosP - rz1 * sinP;
+      const rz = dy * sinP + rz1 * cosP;
+
+      const fov = Math.min(window.innerWidth, window.innerHeight) * 0.92;
+      return {
+        x: rx,
+        y: ry,
+        z: rz,
+        sx: window.innerWidth / 2 + (rx / Math.max(rz, 0.05)) * fov,
+        sy: window.innerHeight / 2 - (ry / Math.max(rz, 0.05)) * fov,
+        fov
+      };
+    }
+
+    function drawQuad(p1, p2, p3, p4, fillStyle, strokeStyle) {
+      if (p1.z <= 0.12 && p2.z <= 0.12 && p3.z <= 0.12 && p4.z <= 0.12) return;
+      ctx2d.beginPath();
+      ctx2d.moveTo(p1.sx, p1.sy);
+      ctx2d.lineTo(p2.sx, p2.sy);
+      ctx2d.lineTo(p3.sx, p3.sy);
+      ctx2d.lineTo(p4.sx, p4.sy);
+      ctx2d.closePath();
+      if (fillStyle) {
+        ctx2d.fillStyle = fillStyle;
+        ctx2d.fill();
+      }
+      if (strokeStyle) {
+        ctx2d.strokeStyle = strokeStyle;
+        ctx2d.lineWidth = 1.5;
+        ctx2d.stroke();
+      }
+    }
+
+    function drawTexturedQuad(imgSource, x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4) {
+      const p1 = projectPoint(x1, y1, z1);
+      const p2 = projectPoint(x2, y2, z2);
+      const p3 = projectPoint(x3, y3, z3);
+      const p4 = projectPoint(x4, y4, z4);
+
+      if (p1.z <= 0.25 && p2.z <= 0.25 && p3.z <= 0.25 && p4.z <= 0.25) return null;
+
+      const minX = Math.min(p1.sx, p2.sx, p3.sx, p4.sx);
+      const maxX = Math.max(p1.sx, p2.sx, p3.sx, p4.sx);
+      const minY = Math.min(p1.sy, p2.sy, p3.sy, p4.sy);
+      const maxY = Math.max(p1.sy, p2.sy, p3.sy, p4.sy);
+
+      const boxW = Math.max(10, maxX - minX);
+      const boxH = Math.max(10, maxY - minY);
+
+      ctx2d.save();
+      ctx2d.beginPath();
+      ctx2d.moveTo(p1.sx, p1.sy);
+      ctx2d.lineTo(p2.sx, p2.sy);
+      ctx2d.lineTo(p3.sx, p3.sy);
+      ctx2d.lineTo(p4.sx, p4.sy);
+      ctx2d.closePath();
+      ctx2d.clip();
+
+      ctx2d.fillStyle = "#120b1d";
+      ctx2d.fillRect(minX, minY, boxW, boxH);
+
+      if (imgSource) {
+        const iw = imgSource.naturalWidth || imgSource.width || 480;
+        const ih = imgSource.naturalHeight || imgSource.height || 360;
+        const scale = Math.min(boxW / iw, boxH / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = minX + (boxW - dw) / 2;
+        const dy = minY + (boxH - dh) / 2;
+        ctx2d.drawImage(imgSource, dx, dy, dw, dh);
+      }
+
+      ctx2d.restore();
+      drawQuad(p1, p2, p3, p4, null, "rgba(255, 200, 230, 0.65)");
+
+      return { minX, maxX, minY, maxY, depth: (p1.z + p2.z + p3.z + p4.z) / 4 };
+    }
+
+    function renderScene() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx2d.clearRect(0, 0, w, h);
+
+      ctx2d.fillStyle = "#191029";
+      ctx2d.fillRect(0, 0, w, h * 0.52);
+      ctx2d.fillStyle = "#241838";
+      ctx2d.fillRect(0, h * 0.52, w, h * 0.48);
+
+      const halfW = roomWidth / 2;
+      const halfD = roomDepth / 2;
+
+      const fTL = projectPoint(-halfW, roomHeight, -halfD);
+      const fTR = projectPoint(halfW, roomHeight, -halfD);
+      const fBR = projectPoint(halfW, 0, -halfD);
+      const fBL = projectPoint(-halfW, 0, -halfD);
+      drawQuad(fTL, fTR, fBR, fBL, "#33224c", "rgba(255,180,220,0.22)");
+
+      const l1 = projectPoint(-halfW, roomHeight, halfD);
+      const l2 = projectPoint(-halfW, roomHeight, -halfD);
+      const l3 = projectPoint(-halfW, 0, -halfD);
+      const l4 = projectPoint(-halfW, 0, halfD);
+      drawQuad(l1, l2, l3, l4, "#2c1d42", "rgba(255,180,220,0.18)");
+
+      const r1 = projectPoint(halfW, roomHeight, halfD);
+      const r2 = projectPoint(halfW, roomHeight, -halfD);
+      const r3 = projectPoint(halfW, 0, -halfD);
+      const r4 = projectPoint(halfW, 0, halfD);
+      drawQuad(r1, r2, r3, r4, "#2c1d42", "rgba(255,180,220,0.18)");
+
+      const c1 = projectPoint(-1.6, 0.01, halfD - 1);
+      const c2 = projectPoint(1.6, 0.01, halfD - 1);
+      const c3 = projectPoint(1.6, 0.01, -halfD + 1);
+      const c4 = projectPoint(-1.6, 0.01, -halfD + 1);
+      drawQuad(c1, c2, c3, c4, "#731b50", "rgba(255,150,200,0.35)");
+
+      for (let z = -10; z <= 10; z += 5) {
+        const s1 = projectPoint(-3.2, 0.02, z - 0.06);
+        const s2 = projectPoint(3.2, 0.02, z - 0.06);
+        const s3 = projectPoint(3.2, 0.02, z + 0.06);
+        const s4 = projectPoint(-3.2, 0.02, z + 0.06);
+        drawQuad(s1, s2, s3, s4, "#ff8ec0", null);
+      }
+
+      projectedFrames = [];
+
+      frameCoords.forEach((cfg, idx) => {
+        const hw = cfg.w / 2;
+        const hh = cfg.h / 2;
+        let coords;
+
+        if (idx < 4) {
+          const wx = cfg.x + 0.06;
+          coords = [
+            wx, cfg.y + hh, cfg.z + hw,
+            wx, cfg.y + hh, cfg.z - hw,
+            wx, cfg.y - hh, cfg.z - hw,
+            wx, cfg.y - hh, cfg.z + hw
+          ];
+        } else if (idx < 8) {
+          const wx = cfg.x - 0.06;
+          coords = [
+            wx, cfg.y + hh, cfg.z - hw,
+            wx, cfg.y + hh, cfg.z + hw,
+            wx, cfg.y - hh, cfg.z + hw,
+            wx, cfg.y - hh, cfg.z - hw
+          ];
+        } else {
+          const wz = cfg.z + 0.06;
+          coords = [
+            cfg.x - hw, cfg.y + hh, wz,
+            cfg.x + hw, cfg.y + hh, wz,
+            cfg.x + hw, cfg.y - hh, wz,
+            cfg.x - hw, cfg.y - hh, wz
+          ];
+        }
+
+        const source = loadedImages[idx] || fallbackCanvases[idx];
+        const box = drawTexturedQuad(source, ...coords);
+        if (box) {
+          projectedFrames.push({ index: idx, ...box });
+        }
+      });
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      let f = moveForward;
+      let r = moveRight;
+      if (keys["KeyW"] || keys["ArrowUp"]) f += 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) f -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) r += 1;
+      if (keys["KeyA"] || keys["ArrowLeft"]) r -= 1;
+
+      if (f !== 0 || r !== 0) {
+        const speed = 5.5 * dt;
+        const fx = -Math.sin(yaw);
+        const fz = -Math.cos(yaw);
+        const rx = Math.cos(yaw);
+        const rz = -Math.sin(yaw);
+
+        cam.x += (fx * f + rx * r) * speed;
+        cam.z += (fz * f + rz * r) * speed;
+
+        cam.x = Math.max(-4.3, Math.min(4.3, cam.x));
+        cam.z = Math.max(-12.2, Math.min(12.6, cam.z));
+      }
+
+      renderScene();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    const editorModal = document.getElementById("editor-modal");
+    const editorSlotsEl = document.getElementById("editor-slots");
+    const editTitleInput = document.getElementById("edit-title");
+    const editTextInput = document.getElementById("edit-text");
+    const editFileInput = document.getElementById("edit-image-file");
+
+    function renderEditorSlots() {
+      editorSlotsEl.innerHTML = "";
+      artworks.forEach((art, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-btn" + (idx === activeEditorSlot ? " active" : "");
+        btn.textContent = `#${art.id}`;
+        btn.addEventListener("click", () => selectEditorSlot(idx));
+        editorSlotsEl.appendChild(btn);
+      });
+    }
+
+    function selectEditorSlot(idx) {
+      activeEditorSlot = idx;
+      const art = artworks[idx];
+      editTitleInput.value = art.title;
+      editTextInput.value = art.text;
+      editFileInput.value = "";
+      renderEditorSlots();
+    }
+
+    document.getElementById("open-editor-btn").addEventListener("click", () => {
+      selectEditorSlot(0);
+      editorModal.classList.add("open");
+    });
+
+    document.getElementById("close-editor-btn").addEventListener("click", () => {
+      editorModal.classList.remove("open");
+    });
+
+    function compressImageFile(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 900;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL("image/jpeg", 0.78));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("save-slot-btn").addEventListener("click", async () => {
+      const art = artworks[activeEditorSlot];
+      art.title = editTitleInput.value.trim() || `Recuerdo #${art.id}`;
+      art.text = editTextInput.value.trim();
+
+      if (editFileInput.files && editFileInput.files[0]) {
+        art.image = await compressImageFile(editFileInput.files[0]);
+      }
+
+      loadArtworkImage(activeEditorSlot, art.image);
+      updateProgressUI();
+      alert(`Cuadro #${art.id} guardado.`);
+    });
+
+    document.getElementById("download-html-btn").addEventListener("click", () => {
+      const clonedDoc = document.documentElement.cloneNode(true);
+      clonedDoc.querySelector("#canvas-container").innerHTML = "";
+      clonedDoc.querySelector("#artwork-modal").classList.remove("open");
+      clonedDoc.querySelector("#editor-modal").classList.remove("open");
+      clonedDoc.querySelector("#finale-overlay").classList.remove("active");
+      clonedDoc.querySelector("#quick-bar").classList.add("hidden");
+      clonedDoc.querySelector("#visited-counter").textContent = "0 / 10";
+
+      const scripts = clonedDoc.querySelectorAll("script");
+      const mainScript = scripts[scripts.length - 1];
+      mainScript.textContent = mainScript.textContent.replace(
+        /const INITIAL_ARTWORKS = \[[\s\S]*?\];/,
+        `const INITIAL_ARTWORKS = ${JSON.stringify(artworks, null, 2)};`
+      );
+
+      const cleanHtml = "<!DOCTYPE html>\n" + clonedDoc.outerHTML;
+      const blob = new Blob([cleanHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const joystickZone = document.getElementById("joystick-zone");
+    const joystickKnob = document.getElementById("joystick-knob");
+    let joyTouchId = null;
+
+    joystickZone.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t);
+    }, { passive: false });
+
+    joystickZone.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          updateJoystick(t);
+        }
+      }
+    }, { passive: false });
+
+    function resetJoystick() {
+      joyTouchId = null;
+      moveForward = 0;
+      moveRight = 0;
+      joystickKnob.style.transform = "translate(0px, 0px)";
+    }
+
+    joystickZone.addEventListener("touchend", resetJoystick);
+    joystickZone.addEventListener("touchcancel", resetJoystick);
+
+    function updateJoystick(touch) {
+      const rect = joystickZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = 36;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      moveRight = dx / maxR;
+      moveForward = -dy / maxR;
+    }
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => { keys[e.code] = true; });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    let lookTouchId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchMoved = false;
+
+    function checkArtworkTap(clientX, clientY) {
+      const candidates = projectedFrames
+        .filter((f) => clientX >= f.minX && clientX <= f.maxX && clientY >= f.minY && clientY <= f.maxY)
+        .sort((a, b) => a.depth - b.depth);
+      if (candidates.length > 0) {
+        openArtworkModal(candidates[0].index);
+      }
+    }
+
+    canvas2d.addEventListener("touchstart", (e) => {
+      if (lookTouchId !== null) return;
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      touchMoved = false;
+    }, { passive: true });
+
+    canvas2d.addEventListener("touchmove", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          if (Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY) > 8) {
+            touchMoved = true;
+          }
+          yaw -= dx * 0.0045;
+          pitch = Math.max(-0.65, Math.min(0.65, pitch - dy * 0.0038));
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: true });
+
+    canvas2d.addEventListener("touchend", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          if (!touchMoved) {
+            checkArtworkTap(t.clientX, t.clientY);
+          }
+          lookTouchId = null;
+        }
+      }
+    });
+
+    let mouseDown = false;
+    let mouseMoved = false;
+    canvas2d.addEventListener("mousedown", (e) => {
+      mouseDown = true;
+      mouseMoved = false;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!mouseDown) return;
+      const dx = e.clientX - lastLookX;
+      const dy = e.clientY - lastLookY;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) mouseMoved = true;
+      yaw -= dx * 0.003;
+      pitch = Math.max(-0.65, Math.min(0.65, pitch - dy * 0.0025));
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
+    });
+    window.addEventListener("mouseup", (e) => {
+      if (mouseDown && !mouseMoved) {
+        checkArtworkTap(e.clientX, e.clientY);
+      }
+      mouseDown = false;
+    });
+  </script>
+</body>
+</html>
